@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AR動画（試作1）</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d1b2a;color:#fff;font-family:-apple-system,"Hiragino Sans",sans-serif}
+  #setup{max-width:520px;margin:0 auto;padding:24px 20px 40px}
+  h1{font-size:20px;margin:0 0 4px}
+  p.sub{margin:0 0 20px;color:#b8c4d6;font-size:14px}
+  .step{background:#1b2b40;border-radius:12px;padding:16px;margin-bottom:14px}
+  .step b{display:block;margin-bottom:8px}
+  input[type=file]{width:100%;color:#fff}
+  img.prev,video.prev{display:block;max-width:100%;max-height:180px;margin-top:10px;border-radius:8px}
+  button{width:100%;padding:16px;border:0;border-radius:12px;font-size:17px;font-weight:bold;background:#c9a24a;color:#0d1b2a}
+  button:disabled{background:#4a5568;color:#9aa5b4}
+  #msg{margin-top:12px;font-size:14px;color:#ffd98a;min-height:1.4em;white-space:pre-wrap}
+  #ar{position:fixed;inset:0;display:none}
+  #hint{position:fixed;left:0;right:0;bottom:24px;text-align:center;z-index:10;display:none}
+  #hint span{background:rgba(0,0,0,.6);padding:8px 14px;border-radius:20px;font-size:14px}
+  #back{position:fixed;top:16px;left:16px;z-index:10;display:none;width:auto;padding:8px 14px;font-size:14px}
+</style>
+</head>
+<body>
+<div id="setup">
+  <h1>AR動画（試作1）</h1>
+  <p class="sub">写真をカメラで写すと、その上に動画が流れます。<br>選んだ写真と動画は、このスマホの中だけで使います（どこにも送りません）。</p>
+  <div class="step"><b>① 写す写真をえらぶ</b><input id="img" type="file" accept="image/*"><img id="imgPrev" class="prev" hidden></div>
+  <div class="step"><b>② 流す動画をえらぶ</b><input id="vid" type="file" accept="video/*"><video id="vidPrev" class="prev" muted playsinline hidden></video></div>
+  <button id="go" disabled>③ 準備してカメラを開く</button>
+  <div id="msg"></div>
+</div>
+<div id="ar"></div>
+<button id="back">← もどる</button>
+<div id="hint"><span id="hintText">写真をカメラに写してください</span></div>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "mindar-image-three":"https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js",
+  "mindar-image":"https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { MindARThree } from 'mindar-image-three';
+
+const $ = id => document.getElementById(id);
+let imgFile = null, vidFile = null;
+// 確かめ用のようす（機械のテストが読む）
+window.__ar = { phase: 'setup', found: 0, lost: 0, playing: false, error: null };
+const say = t => { $('msg').textContent = t; };
+const ready = () => { $('go').disabled = !(imgFile && vidFile); };
+
+$('img').onchange = e => {
+  imgFile = e.target.files[0] || null;
+  if (imgFile) { $('imgPrev').src = URL.createObjectURL(imgFile); $('imgPrev').hidden = false; }
+  ready();
+};
+$('vid').onchange = e => {
+  vidFile = e.target.files[0] || null;
+  if (vidFile) { $('vidPrev').src = URL.createObjectURL(vidFile); $('vidPrev').hidden = false; }
+  ready();
+};
+
+// 写真の「目じるし」を、このスマホの中で作る（MindAR の Compiler）
+async function getCompiler() {
+  const mod = await import('mindar-image');
+  const C = mod.Compiler || (window.MINDAR && window.MINDAR.IMAGE && window.MINDAR.IMAGE.Compiler);
+  if (!C) throw new Error('目じるしを作る部品が読みこめませんでした');
+  return new C();
+}
+// 目じるしの数（写真の中の「見つける手がかり」の点の数）。少ないとカメラで見つからない
+const LOW_POINTS = 700; // 2026-12-07 実測：無地の商品写真 427個＝見つからない／文字と枠を入れたカード 1689個・模様の多い絵 1081個＝見つかった
+function countPoints(d) {
+  try {
+    let n = 0;
+    for (const m of (d.matchingData || [])) n += (m.maximaPoints || []).length + (m.minimaPoints || []).length;
+    return n;
+  } catch (e) { return -1; }
+}
+function loadImage(file) {
+  return new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ng; im.src = URL.createObjectURL(file); });
+}
+
+$('go').onclick = async () => {
+  $('go').disabled = true;
+  // 動画は、ボタンを押したこの瞬間に一度だけ再生の許可をとっておく（iPhone の決まり）
+  const video = document.createElement('video');
+  video.src = URL.createObjectURL(vidFile);
+  video.loop = true; video.playsInline = true; video.setAttribute('playsinline', ''); video.muted = true; video.crossOrigin = 'anonymous';
+  try { await video.play(); video.pause(); } catch (e) {}
+  try {
+    say('写真の目じるしを作っています… 0%');
+    const im = await loadImage(imgFile);
+    const compiler = await getCompiler();
+    const dataList = await compiler.compileImageTargets([im], p => say('写真の目じるしを作っています… ' + Math.round(p) + '%'));
+    const pts = countPoints(dataList && dataList[0]);
+    window.__ar.points = pts;
+    if (pts >= 0 && pts < LOW_POINTS) {
+      window.__ar.phase = 'weak';
+      say('この写真は、模様が少なくて見つけにくいです（目じるし ' + pts + ' 個）。\n無地の背景が広い写真は見つかりません。まわりに文字・柄・ロゴを入れた写真にすると見つかりやすくなります。\nこのまま試す場合は、もう一度ボタンを押してください。');
+      if (!$('go').dataset.force) { $('go').dataset.force = '1'; $('go').disabled = false; $('go').textContent = '③ このまま試す'; return; }
+    }
+    const buf = await compiler.exportData();
+    const targetUrl = URL.createObjectURL(new Blob([buf]));
+    say('カメラを開きます…');
+    await startAR(targetUrl, video, im.naturalHeight / im.naturalWidth);
+  } catch (e) {
+    console.error(e);
+    window.__ar.phase = 'error'; window.__ar.error = String(e && e.message ? e.message : e);
+    $('setup').style.display = 'block'; $('ar').style.display = 'none'; $('hint').style.display = 'none'; $('back').style.display = 'none';
+    say('うまくいきませんでした：' + (e && e.message ? e.message : e) + '\nカメラの使用を「許可」にしてから、もう一度ためしてください。');
+    $('go').disabled = false;
+  }
+};
+
+// 見本で試す：?img=写真のURL&vid=動画のURL&auto=1（同じ場所に置いたファイルを読む）
+(async () => {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('img') || !q.get('vid')) return;
+  const get = async (u, name) => { const b = await (await fetch(u)).blob(); return new File([b], name, { type: b.type }); };
+  imgFile = await get(q.get('img'), 'img'); vidFile = await get(q.get('vid'), 'vid');
+  $('imgPrev').src = URL.createObjectURL(imgFile); $('imgPrev').hidden = false;
+  $('vidPrev').src = URL.createObjectURL(vidFile); $('vidPrev').hidden = false;
+  ready();
+  if (q.get('auto') === '1') $('go').click();
+})();
+
+async function startAR(targetUrl, video, imgRatio) {
+  $('setup').style.display = 'none';
+  $('ar').style.display = 'block'; $('hint').style.display = 'block'; $('back').style.display = 'block';
+  const mindar = new MindARThree({ container: $('ar'), imageTargetSrc: targetUrl, uiScanning: 'no', uiLoading: 'no' });
+  const { renderer, scene, camera } = mindar;
+  const tex = new THREE.VideoTexture(video);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const vRatio = () => (video.videoHeight && video.videoWidth) ? video.videoHeight / video.videoWidth : imgRatio;
+  // 写真の横はばを 1 として、動画を写真の上にぴったり重ねる（動画の縦横は写真に合わせて収める）
+  const geo = new THREE.PlaneGeometry(1, 1);
+  const plane = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0 }));
+  const fit = () => {
+    const r = vRatio();
+    let w = 1, h = r;
+    if (h > imgRatio) { h = imgRatio; w = imgRatio / r; }
+    plane.scale.set(w, h, 1);
+  };
+  video.addEventListener('loadedmetadata', fit); fit();
+  const anchor = mindar.addAnchor(0);
+  anchor.group.add(plane);
+  let fadeIn = false;
+  video.addEventListener('playing', () => { window.__ar.playing = true; });
+  video.addEventListener('pause', () => { window.__ar.playing = false; });
+  anchor.onTargetFound = () => { window.__ar.found++; video.play().catch(()=>{}); fadeIn = true; $('hintText').textContent = '再生中（写真から外すと止まります）'; };
+  anchor.onTargetLost = () => { window.__ar.lost++; video.pause(); fadeIn = false; plane.material.opacity = 0; plane.position.z = 0; $('hintText').textContent = '写真をカメラに写してください'; };
+  await mindar.start();
+  window.__ar.phase = 'running';
+  // 浮かび上がる動き：見つけた瞬間に、写真の面から少し手前へふわっと出る
+  renderer.setAnimationLoop(() => {
+    if (fadeIn) {
+      plane.material.opacity = Math.min(1, plane.material.opacity + 0.06);
+      plane.position.z = Math.min(0.08, plane.position.z + 0.005);
+    }
+    renderer.render(scene, camera);
+  });
+  $('back').onclick = async () => { renderer.setAnimationLoop(null); await mindar.stop(); video.pause(); location.reload(); };
+}
+</script>
+</body>
+</html>
