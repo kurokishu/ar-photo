@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>AR</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d1b2a;color:#fff;font-family:-apple-system,"Hiragino Sans",sans-serif}
+  #intro{max-width:480px;margin:0 auto;padding:48px 24px;text-align:center}
+  #intro p{color:#b8c4d6;font-size:15px;line-height:1.7}
+  button{padding:16px 28px;border:0;border-radius:12px;font-size:17px;font-weight:bold;background:#c9a24a;color:#0d1b2a}
+  button:disabled{background:#4a5568;color:#9aa5b4}
+  #ar{position:fixed;inset:0;display:none}
+  .float{position:fixed;z-index:10;display:none}
+  #hint{left:0;right:0;bottom:24px;text-align:center}
+  #hint span{background:rgba(0,0,0,.6);padding:8px 14px;border-radius:20px;font-size:14px}
+  #sound{top:16px;right:16px;padding:8px 14px;font-size:14px}
+</style>
+</head>
+<body>
+<div id="intro">
+  <p id="msg">読みこんでいます…</p>
+  <button id="go" disabled>カメラを開く</button>
+</div>
+<div id="ar"></div>
+<button id="sound" class="float">🔈 音を出す</button>
+<div id="hint" class="float"><span id="hintText">カードの写真をカメラに写してください</span></div>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "mindar-image-three":"https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+}}
+</script>
+<script type="module">
+import { startAR } from './ar.js';
+const $ = id => document.getElementById(id);
+window.__ar = { phase: 'loading', found: 0, lost: 0, playing: false, error: null };
+const fail = t => { window.__ar.phase = 'error'; window.__ar.error = t; $('msg').textContent = t; $('go').style.display = 'none'; };
+
+// カギはアドレスの「#」より後ろにある（# より後ろは GitHub のサーバーに送られない）
+const q = new URLSearchParams(location.search);
+const c = q.get('c') || '';
+let k = new URLSearchParams(location.hash.slice(1)).get('k');
+if (k) { sessionStorage.setItem('k_' + c, k); history.replaceState(null, '', location.pathname + location.search); }
+else k = sessionStorage.getItem('k_' + c);
+
+const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), ch => ch.charCodeAt(0));
+
+let parts = null;
+(async () => {
+  if (!/^[A-Za-z0-9_-]{8,40}$/.test(c) || !k) return fail('このページは、カードのQRコードから開いてください。');
+  try {
+    const res = await fetch('c/' + c + '.bin', { cache: 'no-store' });
+    if (!res.ok) return fail('このカードの動画は見つかりませんでした。');
+    const buf = new Uint8Array(await res.arrayBuffer());
+    const key = await crypto.subtle.importKey('raw', b64u(k), 'AES-GCM', false, ['decrypt']);
+    const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12)));
+    // 中身：'ARV1'(4) ＋ 説明の長さ(4) ＋ 説明(JSON) ＋ 目じるし ＋ 動画
+    if (new TextDecoder().decode(plain.slice(0, 4)) !== 'ARV1') throw new Error('形がちがいます');
+    const mlen = new DataView(plain.buffer).getUint32(4, true);
+    const meta = JSON.parse(new TextDecoder().decode(plain.slice(8, 8 + mlen)));
+    let p = 8 + mlen;
+    const mind = plain.slice(p, p + meta.mindLen); p += meta.mindLen;
+    const vid = plain.slice(p, p + meta.videoLen);
+    parts = { meta, mindUrl: URL.createObjectURL(new Blob([mind])), vidUrl: URL.createObjectURL(new Blob([vid], { type: meta.videoType || 'video/mp4' })) };
+    window.__ar.phase = 'ready';
+    $('msg').textContent = 'ボタンを押して、カードの写真をカメラに写してください。';
+    $('go').disabled = false;
+    if (q.get('auto') === '1') $('go').click();
+  } catch (e) {
+    console.error(e);
+    fail('このカードの動画を開けませんでした。QRコードをもう一度読みこんでください。');
+  }
+})();
+
+$('go').onclick = async () => {
+  $('go').disabled = true;
+  const video = document.createElement('video');
+  video.src = parts.vidUrl; video.loop = true; video.muted = true; video.playsInline = true; video.setAttribute('playsinline', '');
+  try { await video.play(); video.pause(); } catch (e) {}
+  video.addEventListener('playing', () => { window.__ar.playing = true; });
+  video.addEventListener('pause', () => { window.__ar.playing = false; });
+  $('intro').style.display = 'none'; $('ar').style.display = 'block';
+  $('hint').style.display = 'block'; $('sound').style.display = 'block';
+  $('sound').onclick = () => { video.muted = !video.muted; $('sound').textContent = video.muted ? '🔈 音を出す' : '🔇 音を消す'; };
+  try {
+    await startAR({
+      container: $('ar'), targetUrl: parts.mindUrl, video, imgRatio: parts.meta.ratio || 1,
+      onFound: () => { window.__ar.found++; $('hintText').textContent = '再生中（写真から外すと止まります）'; },
+      onLost: () => { window.__ar.lost++; $('hintText').textContent = 'カードの写真をカメラに写してください'; },
+    });
+    window.__ar.phase = 'running';
+  } catch (e) {
+    console.error(e);
+    $('intro').style.display = 'block'; $('ar').style.display = 'none'; $('hint').style.display = 'none'; $('sound').style.display = 'none';
+    $('go').disabled = false;
+    $('msg').textContent = 'カメラを開けませんでした。カメラの使用を「許可」にして、もう一度押してください。';
+    window.__ar.phase = 'error'; window.__ar.error = String(e && e.message || e);
+  }
+};
+</script>
+</body>
+</html>
