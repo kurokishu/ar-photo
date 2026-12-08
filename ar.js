@@ -1,6 +1,30 @@
 // 写真の上に動画を重ねる部分（v.html が使う）
+// 2026-12-08：写真から外しても、動画はその場（空中）に浮かんだまま流れ続ける。
+//   スマホの向き（ジャイロ）を見て、スマホを回した分だけ動画を逆に動かすので、空中に置いてあるように見える。
 import * as THREE from 'three';
 import { MindARThree } from 'mindar-image-three';
+
+const D = Math.PI / 180;
+const zee = new THREE.Vector3(0, 0, 1);
+const q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)); // 画面の裏から見る向きへ
+const eul = new THREE.Euler(), qz = new THREE.Quaternion();
+// スマホの向き（alpha/beta/gamma）→ カメラの向き
+function orientQuat(e, out) {
+  const orient = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * D;
+  eul.set(e.beta * D, e.alpha * D, -e.gamma * D, 'YXZ');
+  out.setFromEuler(eul).multiply(q1).multiply(qz.setFromAxisAngle(zee, -orient));
+  return out;
+}
+
+// iPhone は、ボタンを押したその場で「動きと向き」の許可を聞く必要がある
+export function askMotion() {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      return DeviceOrientationEvent.requestPermission().then(r => r === 'granted').catch(() => false);
+    }
+  } catch (e) { return Promise.resolve(false); }
+  return Promise.resolve(true);
+}
 
 // container: カメラの映像を出す場所 / targetUrl: 写真の目じるし(.mind)のURL / video: 流す動画 / imgRatio: 写真の 縦÷横
 export async function startAR({ container, targetUrl, video, imgRatio, onFound, onLost }) {
@@ -8,7 +32,7 @@ export async function startAR({ container, targetUrl, video, imgRatio, onFound, 
   const { renderer, scene, camera } = mindar;
   const tex = new THREE.VideoTexture(video);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0 }));
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, side: THREE.DoubleSide }));
   // 写真の横はばを 1 として、動画を写真の中に収める
   const fit = () => {
     const r = (video.videoHeight && video.videoWidth) ? video.videoHeight / video.videoWidth : imgRatio;
@@ -17,19 +41,58 @@ export async function startAR({ container, targetUrl, video, imgRatio, onFound, 
     plane.scale.set(w, h, 1);
   };
   video.addEventListener('loadedmetadata', fit); fit();
+
+  // 動画は写真の目じるし（anchor）に直接つけず、別の入れ物（holder）に入れる。
+  // 写真が見えている間は写真に合わせ、見えなくなったら最後の場所に置いたままにする。
+  const holder = new THREE.Group();
+  holder.matrixAutoUpdate = false; holder.visible = false;
+  holder.add(plane); scene.add(holder);
   const anchor = mindar.addAnchor(0);
-  anchor.group.add(plane);
-  let showing = false;
-  anchor.onTargetFound = () => { showing = true; video.play().catch(() => {}); onFound && onFound(); };
-  anchor.onTargetLost = () => { showing = false; video.pause(); plane.material.opacity = 0; plane.position.z = 0; onLost && onLost(); };
+
+  let mode = 'search';               // search=探している / track=写真に合わせる / hold=空中に置いておく
+  let hasGyro = false;
+  const qNow = new THREE.Quaternion(), qLost = new THREE.Quaternion();
+  const last = new THREE.Matrix4(), rel = new THREE.Quaternion(), rot = new THREE.Matrix4();
+  const onOri = e => { if (e.alpha == null) return; orientQuat(e, qNow); hasGyro = true; };
+  window.addEventListener('deviceorientation', onOri);
+
+  anchor.onTargetFound = () => { mode = 'track'; holder.visible = true; video.play().catch(() => {}); onFound && onFound(); };
+  anchor.onTargetLost = () => { mode = 'hold'; qLost.copy(qNow); onLost && onLost(hasGyro); };  // 止めない
+
   await mindar.start();
-  // 浮かび上がる動き：見つけた瞬間に、写真の面から少し手前へふわっと出る
+
+  const tmp = new THREE.Vector3();
   renderer.setAnimationLoop(() => {
-    if (showing) {
+    if (mode === 'track') {
+      last.copy(anchor.group.matrix); holder.matrix.copy(last);
+    } else if (mode === 'hold') {
+      // スマホが回った分（いま ÷ 見失ったとき）だけ、動画を逆に回す
+      rel.copy(qNow).invert().multiply(qLost);
+      rot.makeRotationFromQuaternion(rel);
+      holder.matrix.multiplyMatrices(rot, last);
+    }
+    holder.matrixWorldNeedsUpdate = true;
+    if (mode !== 'search') {
+      // 浮かび上がる動き：写真の面から少し手前へふわっと出る
       plane.material.opacity = Math.min(1, plane.material.opacity + 0.06);
-      plane.position.z = Math.min(0.08, plane.position.z + 0.005);
+      plane.position.z = Math.min(0.12, plane.position.z + 0.006);
     }
     renderer.render(scene, camera);
+    if (window.__ar) {
+      tmp.setFromMatrixPosition(holder.matrixWorld).project(camera);
+      window.__ar.mode = mode; window.__ar.gyro = hasGyro;
+      window.__ar.sx = +tmp.x.toFixed(3); window.__ar.sy = +tmp.y.toFixed(3);
+    }
   });
-  return async () => { renderer.setAnimationLoop(null); await mindar.stop(); video.pause(); };
+
+  // 「前に呼ぶ」：見失った動画を、いまスマホが向いている正面に呼びもどす
+  const recall = () => {
+    if (mode === 'search') return;
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+    last.decompose(p, q, s);
+    last.compose(new THREE.Vector3(0, 0, -Math.max(p.length(), 1)), new THREE.Quaternion(), s);
+    qLost.copy(qNow); mode = 'hold';
+  };
+  const stop = async () => { window.removeEventListener('deviceorientation', onOri); renderer.setAnimationLoop(null); await mindar.stop(); video.pause(); };
+  return { stop, recall };
 }

@@ -17,6 +17,7 @@
   #hint{left:0;right:0;bottom:24px;text-align:center}
   #hint span{background:rgba(0,0,0,.6);padding:8px 14px;border-radius:20px;font-size:14px}
   #sound{top:16px;right:16px;padding:8px 14px;font-size:14px}
+  #recall{top:64px;right:16px;padding:8px 14px;font-size:14px}
   #guide{top:16px;left:16px;background:rgba(0,0,0,.6);padding:8px;border-radius:12px;text-align:center;font-size:12px}
   #guide img{display:block;width:96px;border-radius:6px;margin:0 auto 4px}
   #tips{left:16px;right:16px;bottom:72px;background:rgba(0,0,0,.7);padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.7}
@@ -33,6 +34,7 @@
 </div>
 <div id="ar"></div>
 <button id="sound" class="float">🔈 音を出す</button>
+<button id="recall" class="float">🎯 前に呼ぶ</button>
 <div id="guide" class="float"><img id="guideImg" alt="">この写真を写す</div>
 <div id="tips" class="float">見つからないときは<br>・写真を画面いっぱいに写す（QR コードではなく、写真のほう）<br>・明るい所で、光の反射をさける<br>・スマホを少し離して、まっすぐ向ける</div>
 <div id="hint" class="float"><span id="hintText">写真を探しています…</span></div>
@@ -45,7 +47,7 @@
 }}
 </script>
 <script type="module">
-import { startAR } from './ar.js';
+import { startAR, askMotion } from './ar.js';
 const $ = id => document.getElementById(id);
 window.__ar = { phase: 'loading', found: 0, lost: 0, playing: false, error: null };
 const fail = t => { window.__ar.phase = 'error'; window.__ar.error = t; $('msg').textContent = t; $('go').style.display = 'none'; };
@@ -93,6 +95,7 @@ let parts = null;
 })();
 
 $('go').onclick = async () => {
+  const motion = askMotion();   // iPhone はボタンを押したその場で聞く必要があるので、いちばん先に
   $('go').disabled = true;
   const video = document.createElement('video');
   video.src = parts.vidUrl; video.loop = true; video.muted = true; video.playsInline = true; video.setAttribute('playsinline', '');
@@ -105,17 +108,23 @@ $('go').onclick = async () => {
   let tipTimer = setTimeout(() => { if (!window.__ar.found) $('tips').style.display = 'block'; }, 10000);
   $('sound').onclick = () => { video.muted = !video.muted; $('sound').textContent = video.muted ? '🔈 音を出す' : '🔇 音を消す'; };
   try {
-    await startAR({
+    window.__ar.motion = await motion;
+    const ar = await startAR({
       container: $('ar'), targetUrl: parts.mindUrl, video, imgRatio: parts.meta.ratio || 1,
-      onFound: () => { window.__ar.found++; clearTimeout(tipTimer); $('tips').style.display = 'none'; $('hintText').textContent = '再生中（写真から外すと止まります）'; },
-      onLost: () => { window.__ar.lost++; $('hintText').textContent = '写真を探しています…'; },
+      onFound: () => { window.__ar.found++; clearTimeout(tipTimer); $('tips').style.display = 'none'; if ($('guide')) $('guide').style.display = 'none'; $('hintText').textContent = '再生中（写真から外しても、動画はその場に残ります）'; },
+      onLost: (gyro) => {
+        window.__ar.lost++;
+        $('recall').style.display = 'block';
+        $('hintText').textContent = gyro ? '動画はその場に浮かんでいます（スマホを動かして見てみてください）' : '動画はそのまま流れています（写真を写すと、写真にもどります）';
+      },
     });
+    $('recall').onclick = () => ar.recall();
     window.__ar.phase = 'running';
   } catch (e) {
     console.error(e);
     clearTimeout(tipTimer);
     $('intro').style.display = 'block'; $('ar').style.display = 'none';
-    for (const id of ['hint', 'sound', 'guide', 'tips']) if ($(id)) $(id).style.display = 'none';
+    for (const id of ['hint', 'sound', 'guide', 'tips', 'recall']) if ($(id)) $(id).style.display = 'none';
     $('go').disabled = false;
     $('msg').textContent = 'カメラを開けませんでした。カメラの使用を「許可」にして、もう一度押してください。';
     window.__ar.phase = 'error'; window.__ar.error = String(e && e.message || e);
