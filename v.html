@@ -110,7 +110,7 @@ $('go').onclick = async () => {
   try {
     window.__ar.motion = await motion;
     const ar = await startAR({
-      container: $('ar'), targetUrl: parts.mindUrl, video, imgRatio: parts.meta.ratio || 1,
+      container: $('ar'), targetUrl: parts.mindUrl, video, imgRatio: parts.meta.ratio || 1, offsetY: parts.meta.offsetY || 0,
       onFound: () => { window.__ar.found++; clearTimeout(tipTimer); $('tips').style.display = 'none'; if ($('guide')) $('guide').style.display = 'none'; $('hintText').textContent = '再生中（写真から外しても、動画はその場に残ります）'; },
       onLost: (gyro) => {
         window.__ar.lost++;

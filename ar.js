@@ -26,8 +26,8 @@ export function askMotion() {
   return Promise.resolve(true);
 }
 
-// container: カメラの映像を出す場所 / targetUrl: 写真の目じるし(.mind)のURL / video: 流す動画 / imgRatio: 写真の 縦÷横
-export async function startAR({ container, targetUrl, video, imgRatio, onFound, onLost }) {
+// container: カメラの映像を出す場所 / targetUrl: 写真の目じるし(.mind)のURL / video: 流す動画 / imgRatio: 写真の 縦÷横 / offsetY: カードのまん中から写真のまん中へのずれ
+export async function startAR({ container, targetUrl, video, imgRatio, offsetY = 0, onFound, onLost }) {
   const mindar = new MindARThree({ container, imageTargetSrc: targetUrl, uiScanning: 'no', uiLoading: 'no' });
   const { renderer, scene, camera } = mindar;
   const tex = new THREE.VideoTexture(video);
@@ -41,6 +41,7 @@ export async function startAR({ container, targetUrl, video, imgRatio, onFound, 
     plane.scale.set(w, h, 1);
   };
   video.addEventListener('loadedmetadata', fit); fit();
+  plane.position.y = offsetY;   // カードの写真の部分（上のほう）に動画を合わせる
 
   // 動画は写真の目じるし（anchor）に直接つけず、別の入れ物（holder）に入れる。
   // 写真が見えている間は写真に合わせ、見えなくなったら最後の場所に置いたままにする。
