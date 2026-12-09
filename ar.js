@@ -57,7 +57,12 @@ export async function startAR({ container, targetUrl, video, imgRatio, offsetY =
   const onOri = e => { if (e.alpha == null) return; orientQuat(e, qNow); hasGyro = true; };
   window.addEventListener('deviceorientation', onOri);
 
-  anchor.onTargetFound = () => { mode = 'track'; holder.visible = true; video.play().catch(() => {}); onFound && onFound(); };
+  anchor.onTargetFound = () => {
+    mode = 'track'; holder.visible = true;
+    // 音つきで流せないときは、音を消して流す（右上のボタンで音を出せる）
+    video.play().catch(() => { video.muted = true; video.play().catch(() => {}); });
+    onFound && onFound();
+  };
   anchor.onTargetLost = () => { mode = 'hold'; qLost.copy(qNow); onLost && onLost(hasGyro); };  // 止めない
 
   await mindar.start();

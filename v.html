@@ -98,15 +98,21 @@ $('go').onclick = async () => {
   const motion = askMotion();   // iPhone はボタンを押したその場で聞く必要があるので、いちばん先に
   $('go').disabled = true;
   const video = document.createElement('video');
-  video.src = parts.vidUrl; video.loop = true; video.muted = true; video.playsInline = true; video.setAttribute('playsinline', '');
-  try { await video.play(); video.pause(); } catch (e) {}
+  video.src = parts.vidUrl; video.loop = true; video.playsInline = true; video.setAttribute('playsinline', '');
+  // 音つきで流す：ボタンを押したこの時に一度だけ音つきで動かしておくと、iPhone でもあとで音が出る
+  video.muted = false;
+  try { await video.play(); video.pause(); video.currentTime = 0; }
+  catch (e) { video.muted = true; try { await video.play(); video.pause(); video.currentTime = 0; } catch (e2) {} }
+  window.__ar.muted = video.muted;
   video.addEventListener('playing', () => { window.__ar.playing = true; });
   video.addEventListener('pause', () => { window.__ar.playing = false; });
   $('intro').style.display = 'none'; $('ar').style.display = 'block';
   $('hint').style.display = 'block'; $('sound').style.display = 'block';
   if ($('guide')) $('guide').style.display = 'block';
   let tipTimer = setTimeout(() => { if (!window.__ar.found) $('tips').style.display = 'block'; }, 10000);
-  $('sound').onclick = () => { video.muted = !video.muted; $('sound').textContent = video.muted ? '🔈 音を出す' : '🔇 音を消す'; };
+  const soundLabel = () => { $('sound').textContent = video.muted ? '🔈 音を出す' : '🔇 音を消す'; window.__ar.muted = video.muted; };
+  video.addEventListener('volumechange', soundLabel); soundLabel();
+  $('sound').onclick = () => { video.muted = !video.muted; if (!video.paused) video.play().catch(() => {}); };
   try {
     window.__ar.motion = await motion;
     const ar = await startAR({
