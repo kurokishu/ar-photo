@@ -12,9 +12,18 @@
 </style>
 </head>
 <body>
+<script>
+// アドレスにカードの番号やカギがついていたら、見る画面（v.html）へそのまま移る
+if (/[?&]c=/.test(location.search) || /k=/.test(location.hash)) location.replace('v.html' + location.search + location.hash);
+</script>
 <main>
   <h1 style="font-size:20px">カードの QR コードから開いてください</h1>
-  <p>このページは、カードについている QR コードをスマホで読むと開きます。</p>
+  <p>ここは入口のページです。動画は、カードごとの QR コードから開きます。</p>
+  <ol style="text-align:left;color:#b8c4d6;padding-left:1.4em">
+    <li>iPhone の「カメラ」でカードの QR コードを写す</li>
+    <li>画面に出る黄色いリンクを押す</li>
+    <li>「カメラを開く」を押して、カードの写真を写す</li>
+  </ol>
 </main>
 </body>
 </html>
