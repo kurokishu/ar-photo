@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f6f4ef">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="動くカード">
+<title>動くカードをつくる</title>
+<style>
+  :root{--ink:#1c1b19;--sub:#6f6a60;--line:#e4dfd4;--bg:#f6f4ef;--card:#fff;--gold:#b08a3e;--ok:#2f7d4f;--ng:#b3412f}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%}
+  main{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 18px calc(env(safe-area-inset-bottom) + 40px)}
+  header{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 18px}
+  h1{font:600 22px/1.3 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.04em;margin:0}
+  h1 small{display:block;font:500 12px -apple-system,sans-serif;color:var(--sub);letter-spacing:.08em;margin-top:2px}
+  .iconbtn{border:1px solid var(--line);background:var(--card);border-radius:999px;width:40px;height:40px;display:grid;place-items:center;color:var(--ink)}
+  .tabs{display:flex;gap:6px;background:#ebe7de;padding:4px;border-radius:12px;margin-bottom:16px}
+  .tabs button{flex:1;border:0;background:transparent;padding:10px;border-radius:9px;font:600 14px inherit;color:var(--sub)}
+  .tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  section.panel{display:none}
+  section.panel.on{display:block}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  .step{display:flex;align-items:center;gap:10px;font:600 15px inherit;margin:0 0 10px}
+  .num{width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:13px;flex:none}
+  .pick{position:relative;display:grid;place-items:center;min-height:150px;border:1.5px dashed #cfc8b8;border-radius:12px;background:#faf8f3;color:var(--sub);font-size:14px;text-align:center;overflow:hidden}
+  .pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+  .pick img,.pick video{display:block;width:100%;max-height:300px;object-fit:contain;background:#111}
+  .pick .ph{padding:24px;line-height:1.7}
+  .pick .ph svg{display:block;margin:0 auto 6px;opacity:.7}
+  .meta{font-size:12px;color:var(--sub);margin-top:8px;min-height:1em}
+  label.f{display:block;font-size:13px;color:var(--sub);margin:10px 0 6px}
+  input[type=text],input[type=password]{width:100%;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+  .row{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px}
+  .row input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink)}
+  .primary{display:block;width:100%;border:0;border-radius:14px;padding:17px;font:700 17px inherit;background:var(--ink);color:#fff;margin-top:6px}
+  .primary:disabled{background:#c9c4b8}
+  .ghost{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;font:600 14px inherit;color:var(--ink)}
+  .ghost.danger{color:var(--ng)}
+  .note{font-size:12.5px;color:var(--sub);line-height:1.75;margin:10px 2px}
+  #progress{display:none}
+  .prog li{list-style:none;display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f0ece4;font-size:14px;color:var(--sub)}
+  .prog li:last-child{border:0}
+  .prog li .st{width:22px;height:22px;flex:none;border-radius:50%;border:2px solid #d8d2c4}
+  .prog li.run{color:var(--ink);font-weight:600}
+  .prog li.run .st{border-color:var(--ink);border-top-color:transparent;animation:spin 1s linear infinite}
+  .prog li.done{color:var(--ink)}
+  .prog li.done .st{border:0;background:var(--ok) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 12l4 4 8-8" stroke="white" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>') center/16px no-repeat}
+  .prog li.err{color:var(--ng)}
+  .prog li.err .st{border-color:var(--ng)}
+  .prog li .pc{margin-left:auto;font-variant-numeric:tabular-nums;font-size:12px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .bar{height:4px;background:#eee8dc;border-radius:4px;overflow:hidden;margin-top:12px}
+  .bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .3s}
+  #result{display:none}
+  #result .cardimg{display:block;width:100%;border-radius:6px;box-shadow:0 10px 30px rgba(40,30,10,.18),0 2px 6px rgba(0,0,0,.08);margin:4px 0 14px;-webkit-touch-callout:default}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .btns .primary{grid-column:1/-1;margin:0}
+  .err{background:#fbeeea;border:1px solid #f0cfc6;color:#7a2a1c;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.7;display:none;margin-bottom:12px}
+  .list{display:grid;gap:10px}
+  .item{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;align-items:center}
+  .item img{width:84px;height:84px;object-fit:contain;border-radius:8px;flex:none;background:#f1ede4}
+  .item .t{flex:1;min-width:0}
+  .item .t b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item .t span{font-size:12px;color:var(--sub)}
+  .item .a{display:flex;flex-direction:column;gap:6px}
+  .item .a button{padding:7px 10px;font-size:12.5px;border-radius:9px}
+  .empty{text-align:center;color:var(--sub);font-size:14px;padding:30px 0}
+  ol.how{padding-left:1.3em;margin:8px 0;font-size:14px;line-height:1.85}
+  ol.how li{margin-bottom:4px}
+  code{background:#f1ede4;padding:1px 6px;border-radius:5px;font-size:13px}
+  .ok{color:var(--ok);font-weight:600}
+  .warn{background:#fff7e6;border:1px solid #f1dcaa;color:#6b5112;border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.7;margin-bottom:12px;display:none}
+  a{color:#2a5ea8}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>動くカードをつくる<small>写真＋動画 → 印刷できるカード</small></h1>
+    <button class="iconbtn" id="openSet" aria-label="設定"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </header>
+
+  <div class="warn" id="inapp">LINE やインスタの中で開いています。カードづくりは <b>Safari</b> で開いてください（右上の「…」→「ブラウザで開く」）。</div>
+
+  <div class="tabs"><button data-tab="make" class="on">つくる</button><button data-tab="mine">作ったカード</button><button data-tab="set">設定</button></div>
+
+  <!-- つくる -->
+  <section class="panel on" id="p-make">
+    <div class="warn" id="needSet">はじめに一度だけ「設定」で、公開のカギ（GitHub のトークン）を入れてください。<br><button class="ghost" style="margin-top:8px" onclick="showTab('set')">設定へ</button></div>
+    <div id="form">
+      <div class="box">
+        <p class="step"><span class="num">1</span>写真をえらぶ</p>
+        <label class="pick" id="photoPick"><input type="file" id="photo" accept="image/*"><div class="ph"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg>タップして写真をえらぶ<br><small>模様や色の多い写真ほど、見つけやすいカードになります</small></div></label>
+        <div class="meta" id="photoMeta"></div>
+      </div>
+      <div class="box">
+        <p class="step"><span class="num">2</span>動画をえらぶ</p>
+        <label class="pick" id="videoPick"><input type="file" id="video" accept="video/*"><div class="ph"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="14" height="14" rx="2"/><path d="M17 10l4-2v8l-4-2z"/></svg>タップして動画をえらぶ<br><small>音もそのまま入ります（3分まで）</small></div></label>
+        <div class="meta" id="videoMeta"></div>
+      </div>
+      <div class="box">
+        <p class="step"><span class="num">3</span>カードに入れる文字（なくてもよい）</p>
+        <label class="f" for="title">タイトル</label>
+        <input type="text" id="title" maxlength="24" placeholder="例：はじめての誕生日">
+        <div class="row"><input type="checkbox" id="useDate" checked><label for="useDate">日付を入れる</label><input type="text" id="date" style="flex:1;padding:8px 10px;font-size:15px"></div>
+        <label class="f" for="name">管理用の名前（カードには出ません）</label>
+        <input type="text" id="name" maxlength="40" placeholder="例：コーヒー">
+      </div>
+      <div class="err" id="err"></div>
+      <button class="primary" id="make" disabled>カードをつくる</button>
+      <p class="note">動画にはカギがかかります。見られるのは、このカードの QR を読んだ人だけです。作るのに 1〜3 分かかります。そのあいだ画面を閉じないでください。</p>
+    </div>
+
+    <div class="box" id="progress">
+      <p class="step">カードをつくっています</p>
+      <ul class="prog" style="padding:0;margin:0">
+        <li data-s="video"><i class="st"></i>動画を軽くする<span class="pc"></span></li>
+        <li data-s="card"><i class="st"></i>カードの絵を描く<span class="pc"></span></li>
+        <li data-s="target"><i class="st"></i>カメラの目じるしを作る<span class="pc"></span></li>
+        <li data-s="lock"><i class="st"></i>動画にカギをかける<span class="pc"></span></li>
+        <li data-s="upload"><i class="st"></i>公開する<span class="pc"></span></li>
+        <li data-s="live"><i class="st"></i>見られるようになるのを待つ<span class="pc"></span></li>
+      </ul>
+      <div class="bar"><i id="bar"></i></div>
+    </div>
+
+    <div id="result">
+      <div class="box">
+        <p class="step" style="color:var(--ok)">カードができました</p>
+        <img class="cardimg" id="cardImg" alt="できたカード">
+        <div class="btns">
+          <button class="primary" id="saveCard">写真に保存（印刷用）</button>
+          <button class="ghost" id="tryCard">ためしに見る</button>
+          <button class="ghost" id="again">もう1枚つくる</button>
+        </div>
+        <p class="note">印刷：保存した画像を、コンビニのアプリで <b>L判</b> を選んで印刷します（セブン‐イレブン＝netprint、ローソン・ファミリーマート・ミニストップ＝PrintSmash）。<br>QR を読みこむ前に、画面の明るさを上げると見つかりやすくなります。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 作ったカード -->
+  <section class="panel" id="p-mine">
+    <div class="list" id="list"></div>
+    <p class="note">ここに出るのは、このスマホで作ったカードです。消すと、そのカードの QR を読んでも動画は見られなくなります。</p>
+  </section>
+
+  <!-- 設定 -->
+  <section class="panel" id="p-set">
+    <div class="box">
+      <p class="step">公開のカギ（はじめに一度だけ）</p>
+      <p class="note" style="margin-top:0">カギのかかった動画を置き場（GitHub）に置くための鍵です。このスマホの中にだけ保存され、ほかには送られません。</p>
+      <ol class="how">
+        <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub のトークンを作るページ</a>を開く（kurokishu でログイン）</li>
+        <li>名前：<code>動くカード</code>　期限：<code>1年</code></li>
+        <li>Repository access：<b>Only select repositories</b> → <code>ar-photo</code> だけ</li>
+        <li>Permissions → Repository permissions → <b>Contents</b> を <b>Read and write</b></li>
+        <li>いちばん下の「Generate token」→ 出た文字（github_pat_…）をコピー</li>
+        <li>下の欄に貼りつけて「確かめて保存」</li>
+      </ol>
+      <label class="f" for="token">トークン</label>
+      <input type="password" id="token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+      <div class="row"><button class="ghost" id="saveTok">確かめて保存</button><button class="ghost danger" id="clearTok">このスマホから消す</button></div>
+      <p class="meta" id="tokMsg"></p>
+    </div>
+    <p class="note">このトークンは ar-photo の中の「ファイルの置き場」だけを触れます。スマホをなくしたときは、GitHub の同じページでトークンを消してください（Delete）。</p>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script type="module">
+import { drawCard, thumbOf } from './card.js';
+const $ = id => document.getElementById(id);
+const REPO = 'kurokishu/ar-photo', BASE = 'https://kurokishu.github.io/ar-photo/';
+const q = new URLSearchParams(location.search);
+const DRY = q.get('dry') === '1';            // 試し用：公開しない
+window.__mk = { phase: 'idle' };
+if (/ Line\/|Instagram|FBAN|FBAV/i.test(navigator.userAgent)) $('inapp').style.display = 'block';
+
+// ── 画面の切りかえ ──
+window.showTab = t => {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('section.panel').forEach(s => s.classList.toggle('on', s.id === 'p-' + t));
+  if (t === 'mine') renderList();
+};
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+$('openSet').onclick = () => showTab('set');
+
+// ── このスマホの中の保存（作ったカードの一覧・カギ） ──
+const db = await new Promise((ok, ng) => {
+  const r = indexedDB.open('ugoku-card', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('cards', { keyPath: 'id' });
+  r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error);
+});
+const store = mode => db.transaction('cards', mode).objectStore('cards');
+const dbAll = () => new Promise(ok => { const r = store('readonly').getAll(); r.onsuccess = () => ok(r.result || []); });
+const dbPut = v => new Promise(ok => { const r = store('readwrite').put(v); r.onsuccess = ok; });
+const dbDel = id => new Promise(ok => { const r = store('readwrite').delete(id); r.onsuccess = ok; });
+
+const token = () => localStorage.getItem('gh_token_ar') || '';
+const refreshNeed = () => { $('needSet').style.display = (token() || DRY) ? 'none' : 'block'; checkReady(); };
+
+// ── 入力 ──
+const today = new Date();
+$('date').value = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
+$('useDate').onchange = () => { $('date').disabled = !$('useDate').checked; };
+let photoFile = null, videoFile = null, photoImg = null, videoInfo = null;
+const mb = n => (n / 1048576).toFixed(1) + 'MB';
+const fmt = s => `${Math.floor(s / 60)}分${String(Math.round(s % 60)).padStart(2, '0')}秒`;
+
+$('photo').onchange = async () => {
+  const f = $('photo').files[0]; if (!f) return;
+  photoFile = f;
+  const url = URL.createObjectURL(f);
+  photoImg = await new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ng; i.src = url; }).catch(() => null);
+  if (!photoImg) { $('photoMeta').textContent = 'この写真は読みこめませんでした。ほかの写真をえらんでください。'; photoFile = null; return checkReady(); }
+  $('photoPick').querySelector('.ph')?.remove(); $('photoPick').querySelector('img')?.remove();
+  const im = new Image(); im.src = url; $('photoPick').appendChild(im);
+  $('photoMeta').textContent = `${photoImg.naturalWidth}×${photoImg.naturalHeight}・${photoImg.naturalWidth > photoImg.naturalHeight ? '横向き' : '縦向き'}のカードになります`;
+  checkReady();
+};
+$('video').onchange = async () => {
+  const f = $('video').files[0]; if (!f) return;
+  videoFile = f;
+  const url = URL.createObjectURL(f);
+  $('videoPick').querySelector('.ph')?.remove(); $('videoPick').querySelector('video')?.remove();
+  const v = document.createElement('video'); v.src = url; v.controls = true; v.playsInline = true; v.muted = true; v.preload = 'metadata';
+  $('videoPick').appendChild(v);
+  videoInfo = await new Promise(ok => { v.onloadedmetadata = () => ok({ d: v.duration, w: v.videoWidth, h: v.videoHeight }); v.onerror = () => ok(null); setTimeout(() => ok(null), 8000); });
+  $('videoMeta').textContent = videoInfo ? `${fmt(videoInfo.d)}・${mb(f.size)}${videoInfo.d > 180 ? '（3分をこえる分は入りません）' : ''}` : `${mb(f.size)}`;
+  checkReady();
+};
+function checkReady() { $('make').disabled = !(photoFile && videoFile && (token() || DRY)); }
+refreshNeed();
+
+// ── 進みぐあいの表示 ──
+const ORDER = ['video', 'card', 'target', 'lock', 'upload', 'live'];
+const W8 = { video: 45, card: 3, target: 22, lock: 3, upload: 17, live: 10 };
+const prog = {};
+function setStep(s, state, pc) {
+  const li = document.querySelector(`.prog li[data-s="${s}"]`);
+  li.className = state; if (pc != null) li.querySelector('.pc').textContent = pc;
+  prog[s] = state === 'done' ? 1 : (typeof pc === 'string' && pc.endsWith('%') ? parseFloat(pc) / 100 : (prog[s] || 0));
+  let t = 0; for (const k of ORDER) t += W8[k] * (prog[k] || 0);
+  $('bar').style.width = Math.min(100, t) + '%';
+  window.__mk.step = s; window.__mk.state = state;
+}
+const showErr = t => { $('err').innerHTML = t; $('err').style.display = 'block'; };
+
+// ── 道具 ──
+const b64u = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const toB64 = blob => new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => ng(r.error); r.readAsDataURL(blob); });
+const canvasBlob = (cv, type, qual) => new Promise(ok => cv.toBlob(ok, type, qual));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const gh = async (path, opt = {}) => {
+  const r = await fetch('https://api.github.com' + path, { ...opt, headers: { Authorization: 'Bearer ' + token(), Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opt.headers || {}) } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.message || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+  return j;
+};
+
+// 動画を軽くする（長い辺 1280・短い辺 720 まで。音はそのまま）。スマホの中だけで行う
+async function shrinkVideo(file, onp) {
+  const MB = await import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.4/dist/bundles/mediabunny.min.mjs');
+  const input = new MB.Input({ source: new MB.BlobSource(file), formats: MB.ALL_FORMATS });
+  const vt = await input.getPrimaryVideoTrack();
+  if (!vt) throw new Error('動画の映像が見つかりません');
+  const dw = await vt.getDisplayWidth(), dh = await vt.getDisplayHeight();
+  const s = Math.min(1, 1280 / Math.max(dw, dh), 720 / Math.min(dw, dh));
+  const w = Math.round(dw * s / 2) * 2, h = Math.round(dh * s / 2) * 2;
+  const dur = await input.computeDuration();
+  // もとの動画より重くならないように、映像の細かさ（ビットレート）は もとの 85% までにする（上限 1.6Mbps）
+  const srcBps = dur > 0 ? file.size * 8 / dur : 4e6;
+  const vbps = Math.round(Math.max(600_000, Math.min(1_600_000, srcBps * 0.85 - 128_000)));
+  const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new MB.BufferTarget() });
+  const conv = await MB.Conversion.init({
+    input, output,
+    video: { width: w, height: h, fit: 'fill', codec: 'avc', bitrate: vbps, forceTranscode: true },
+    audio: { codec: 'aac', bitrate: 128_000 },
+    tags: {},   // 撮った場所・機種などの記録は入れない
+    ...(dur > 180 ? { trim: { start: 0, end: 180 } } : {}),
+  });
+  if (!conv.isValid) throw new Error('この動画は変換できません');
+  if (conv.discardedTracks?.some(t => t.track.type === 'audio')) window.__mk.audioDropped = true;
+  conv.onProgress = p => onp(p);
+  await conv.execute();
+  return { bytes: new Uint8Array(output.target.buffer), type: 'video/mp4', w, h };
+}
+
+// ── つくる ──
+let last = null;
+$('make').onclick = async () => {
+  $('err').style.display = 'none';
+  $('form').style.display = 'none'; $('progress').style.display = 'block'; $('result').style.display = 'none';
+  document.querySelectorAll('.prog li').forEach(li => { li.className = ''; li.querySelector('.pc').textContent = ''; });
+  for (const k of ORDER) prog[k] = 0;
+  window.__mk = { phase: 'making' };
+  const wake = await navigator.wakeLock?.request('screen').catch(() => null);   // 作っている間、画面を消さない
+  try {
+    // 番号とカギ（カギは QR の「#」より後ろにだけ入れる。GitHub には送られない）
+    const id = b64u(crypto.getRandomValues(new Uint8Array(9)));
+    const raw = crypto.getRandomValues(new Uint8Array(16));
+    const k = b64u(raw);
+    const url = `${BASE}?c=${id}#${k}`;
+
+    // 1) 動画
+    setStep('video', 'run', '0%');
+    let vid;
+    try {
+      vid = await shrinkVideo(videoFile, p => setStep('video', 'run', Math.round(p * 100) + '%'));
+    } catch (e) {
+      console.warn('変換できなかったので元の動画を使う', e);
+      if (videoFile.size > 60 * 1048576) throw new Error(`この動画は大きすぎて軽くできませんでした（${mb(videoFile.size)}）。写真アプリで短く切ってから、もう一度えらんでください。`);
+      vid = { bytes: new Uint8Array(await videoFile.arrayBuffer()), type: videoFile.type || 'video/mp4' };
+    }
+    setStep('video', 'done', mb(vid.bytes.length));
+
+    // 2) カードの絵
+    setStep('card', 'run');
+    const title = $('title').value.trim(), date = $('useDate').checked ? $('date').value.trim() : '';
+    const card = await drawCard({ photo: photoImg, url, title, date });
+    const cardJpg = await canvasBlob(card.canvas, 'image/jpeg', 0.95);
+    const thumb = await canvasBlob(thumbOf(card.canvas, 480), 'image/jpeg', 0.82);
+    setStep('card', 'done');
+
+    // 3) カメラの目じるし（カードまるごと）
+    setStep('target', 'run', '0%');
+    const small = thumbOf(card.canvas, card.W > card.H ? 1000 : 720);
+    const { Compiler } = await import('https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js');
+    const compiler = new Compiler();
+    const tImg = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.src = small.toDataURL('image/jpeg', 0.92); });
+    const data = await compiler.compileImageTargets([tImg], p => setStep('target', 'run', Math.round(p) + '%'));
+    let points = 0; for (const m of (data[0].matchingData || [])) points += (m.maximaPoints || []).length + (m.minimaPoints || []).length;
+    const mind = new Uint8Array(await compiler.exportData());
+    setStep('target', 'done', points + '個');
+    window.__mk.points = points;
+
+    // 4) まとめてカギをかける：'ARV1' ＋ 説明の長さ ＋ 説明 ＋ 目じるし ＋ 動画 ＋ 見本
+    setStep('lock', 'run');
+    const th = new Uint8Array(await thumb.arrayBuffer());
+    const meta = new TextEncoder().encode(JSON.stringify({ v: 3, mindLen: mind.length, videoLen: vid.bytes.length, thumbLen: th.length, videoType: vid.type, cardRatio: card.cardRatio, box: card.box, fit: 'cover', title }));
+    const head = new Uint8Array(8); head.set(new TextEncoder().encode('ARV1')); new DataView(head.buffer).setUint32(4, meta.length, true);
+    const plain = new Blob([head, meta, mind, vid.bytes, th]);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ckey = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
+    const enc = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, ckey, await plain.arrayBuffer()));
+    const bin = new Blob([iv, enc]);
+    setStep('lock', 'done', mb(bin.size));
+
+    // 5) 公開（カギのかかったファイルだけ。写真・動画そのものは置かない）
+    let sha = null;
+    if (DRY) {
+      window.__mk.bin = await toB64(bin); window.__mk.id = id; window.__mk.k = k; window.__mk.card = await toB64(cardJpg);
+      setStep('upload', 'done', '試し'); setStep('live', 'done', '試し');
+    } else {
+      setStep('upload', 'run', '送っています');
+      const r = await gh(`/repos/${REPO}/contents/c/${id}.bin`, { method: 'PUT', body: JSON.stringify({ message: 'カードを追加（スマホから）', content: await toB64(bin) }) });
+      sha = r.content && r.content.sha;
+      setStep('upload', 'done');
+      // 6) GitHub Pages に出るまで待つ（ふつう 30秒〜2分）
+      setStep('live', 'run', '0秒');
+      const t0 = Date.now(); let live = false;
+      while (Date.now() - t0 < 240000) {
+        const res = await fetch(`${BASE}c/${id}.bin`, { method: 'HEAD', cache: 'no-store' }).catch(() => null);
+        if (res && res.ok) { live = true; break; }
+        setStep('live', 'run', Math.round((Date.now() - t0) / 1000) + '秒');
+        await sleep(5000);
+      }
+      setStep('live', live ? 'done' : 'err', live ? '' : 'まだ（少し待ってから試してください）');
+    }
+
+    const rec = { id, k, url, name: $('name').value.trim() || title || '名前なし', title, made: Date.now(), sha, card: cardJpg, thumb, points, landscape: card.W > card.H };
+    await dbPut(rec);
+    last = rec;
+    $('cardImg').src = URL.createObjectURL(cardJpg);
+    $('progress').style.display = 'none'; $('result').style.display = 'block';
+    window.__mk.phase = 'done';
+    if (points < 700) showErr(`目じるしが ${points} 個と少なめです。カメラで見つけにくいかもしれません。模様や色の多い写真にすると見つけやすくなります。`);
+    if (window.__mk.audioDropped) showErr('この動画の音は入れられませんでした（形が対応していません）。');
+  } catch (e) {
+    console.error(e);
+    window.__mk.phase = 'error'; window.__mk.error = String(e.message || e);
+    const cur = document.querySelector('.prog li.run'); if (cur) cur.className = 'err';
+    let t = e.message || String(e);
+    if (e.status === 401) t = '公開のカギ（トークン）が使えません。期限が切れたかもしれません。「設定」で入れなおしてください。';
+    else if (e.status === 403 || e.status === 404) t = '公開のカギに、ar-photo へ書きこむ許可がありません。「設定」の手順 3・4 を確かめてください。';
+    else if (e.status === 413 || e.status === 422) t = '動画が大きすぎて公開できませんでした。短い動画にしてください。';
+    showErr(t);
+    $('form').style.display = 'block';
+  } finally { try { await wake?.release(); } catch {} }
+};
+
+// ── 保存・ためす ──
+async function saveImage(blob, name) {
+  const file = new File([blob], name, { type: 'image/jpeg' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+}
+const fileName = r => `動くカード_${(r.name || '').replace(/[\\/:*?"<>|\s]+/g, '_')}_${r.id}.jpg`;
+$('saveCard').onclick = () => last && saveImage(last.card, fileName(last));
+$('tryCard').onclick = () => last && window.open(last.url, '_blank');
+$('again').onclick = () => location.reload();
+
+// ── 作ったカード ──
+async function renderList() {
+  const all = (await dbAll()).sort((a, b) => b.made - a.made);
+  const el = $('list'); el.innerHTML = '';
+  if (!all.length) { el.innerHTML = '<div class="empty">まだありません</div>'; return; }
+  for (const r of all) {
+    const d = document.createElement('div'); d.className = 'item';
+    const dt = new Date(r.made);
+    d.innerHTML = `<img alt=""><div class="t"><b></b><span>${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}・目じるし ${r.points}個</span></div><div class="a"><button class="ghost s">保存</button><button class="ghost o">見る</button><button class="ghost danger x">消す</button></div>`;
+    d.querySelector('img').src = URL.createObjectURL(r.thumb);
+    d.querySelector('b').textContent = r.name;
+    d.querySelector('.s').onclick = () => saveImage(r.card, fileName(r));
+    d.querySelector('.o').onclick = () => window.open(r.url, '_blank');
+    d.querySelector('.x').onclick = async () => {
+      if (!confirm(`「${r.name}」を消しますか？\nこのカードの QR を読んでも、動画は見られなくなります。もとに戻せません。`)) return;
+      try {
+        let sha = r.sha;
+        if (!sha) sha = (await gh(`/repos/${REPO}/contents/c/${r.id}.bin`, { headers: { Accept: 'application/vnd.github.object' } })).sha;
+        await gh(`/repos/${REPO}/contents/c/${r.id}.bin`, { method: 'DELETE', body: JSON.stringify({ message: 'カードを消す（スマホから）', sha }) });
+      } catch (e) { if (e.status !== 404) { alert('消せませんでした：' + e.message); return; } }
+      await dbDel(r.id); renderList();
+    };
+    el.appendChild(d);
+  }
+}
+
+// ── 設定 ──
+$('token').value = token() ? '••••••••（保存ずみ）' : '';
+$('token').onfocus = () => { if ($('token').value.startsWith('••')) $('token').value = ''; };
+$('saveTok').onclick = async () => {
+  const t = $('token').value.trim();
+  if (!t || t.startsWith('••')) { $('tokMsg').textContent = 'トークンを貼りつけてください。'; return; }
+  $('tokMsg').textContent = '確かめています…';
+  const old = token(); localStorage.setItem('gh_token_ar', t);
+  try {
+    const r = await gh(`/repos/${REPO}`);
+    if (!r.permissions || !r.permissions.push) throw Object.assign(new Error('書きこむ許可がありません'), { status: 403 });
+    $('tokMsg').innerHTML = '<span class="ok">使えます。保存しました。</span>';
+    $('token').value = '••••••••（保存ずみ）'; refreshNeed();
+  } catch (e) {
+    if (old) localStorage.setItem('gh_token_ar', old); else localStorage.removeItem('gh_token_ar');
+    $('tokMsg').textContent = e.status === 401 ? 'このトークンは使えません（文字がちがうか、期限切れ）。' : 'ar-photo に書きこむ許可がありません。手順 3・4 を確かめてください。';
+  }
+};
+$('clearTok').onclick = () => { localStorage.removeItem('gh_token_ar'); $('token').value = ''; $('tokMsg').textContent = 'このスマホから消しました。'; refreshNeed(); };
+window.__mk.ready = true;
+</script>
+</body>
+</html>

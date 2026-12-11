@@ -27,7 +27,8 @@ export function askMotion() {
 }
 
 // container: カメラの映像を出す場所 / targetUrl: 写真の目じるし(.mind)のURL / video: 流す動画 / imgRatio: 写真の 縦÷横 / offsetY: カードのまん中から写真のまん中へのずれ
-export async function startAR({ container, targetUrl, video, imgRatio, offsetY = 0, onFound, onLost }) {
+// box: 新しいカード（12/11〜）の写真の部分 {cx, cy, w, h}（カードの横はば＝1）。あると、動画をその部分いっぱいに（はみ出しは切って）重ねる
+export async function startAR({ container, targetUrl, video, imgRatio, offsetY = 0, box = null, onFound, onLost }) {
   const mindar = new MindARThree({ container, imageTargetSrc: targetUrl, uiScanning: 'no', uiLoading: 'no' });
   const { renderer, scene, camera } = mindar;
   const tex = new THREE.VideoTexture(video);
@@ -36,12 +37,22 @@ export async function startAR({ container, targetUrl, video, imgRatio, offsetY =
   // 写真の横はばを 1 として、動画を写真の中に収める
   const fit = () => {
     const r = (video.videoHeight && video.videoWidth) ? video.videoHeight / video.videoWidth : imgRatio;
+    if (box) {
+      // 写真の部分いっぱいに。動画の縦横の比がちがう分は、まん中に合わせて切る（cover）
+      plane.scale.set(box.w, box.h, 1);
+      const rb = box.h / box.w;
+      tex.repeat.set(1, 1); tex.offset.set(0, 0);
+      if (r > rb) { tex.repeat.y = rb / r; tex.offset.y = (1 - tex.repeat.y) / 2; }
+      else { tex.repeat.x = r / rb; tex.offset.x = (1 - tex.repeat.x) / 2; }
+      return;
+    }
     let w = 1, h = r;
     if (h > imgRatio) { h = imgRatio; w = imgRatio / r; }
     plane.scale.set(w, h, 1);
   };
   video.addEventListener('loadedmetadata', fit); fit();
-  plane.position.y = offsetY;   // カードの写真の部分（上のほう）に動画を合わせる
+  if (box) { plane.position.x = box.cx; plane.position.y = box.cy; }
+  else plane.position.y = offsetY;   // 古いカード：写真の部分（上のほう）に動画を合わせる
 
   // 動画は写真の目じるし（anchor）に直接つけず、別の入れ物（holder）に入れる。
   // 写真が見えている間は写真に合わせ、見えなくなったら最後の場所に置いたままにする。
@@ -81,7 +92,7 @@ export async function startAR({ container, targetUrl, video, imgRatio, offsetY =
     if (mode !== 'search') {
       // 浮かび上がる動き：写真の面から少し手前へふわっと出る
       plane.material.opacity = Math.min(1, plane.material.opacity + 0.06);
-      plane.position.z = Math.min(0.12, plane.position.z + 0.006);
+      plane.position.z = Math.min(box ? 0.04 : 0.12, plane.position.z + 0.004);
     }
     renderer.render(scene, camera);
     if (window.__ar) {

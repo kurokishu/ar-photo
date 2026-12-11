@@ -5,39 +5,72 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<title>AR</title>
+<meta name="theme-color" content="#0b0d12">
+<title>動くカード</title>
 <style>
-  html,body{margin:0;height:100%;background:#0d1b2a;color:#fff;font-family:-apple-system,"Hiragino Sans",sans-serif}
-  #intro{max-width:480px;margin:0 auto;padding:48px 24px;text-align:center}
-  #intro p{color:#b8c4d6;font-size:15px;line-height:1.7}
-  button{padding:16px 28px;border:0;border-radius:12px;font-size:17px;font-weight:bold;background:#c9a24a;color:#0d1b2a}
-  button:disabled{background:#4a5568;color:#9aa5b4}
+  :root{--gold:#d9b46a;--txt:#f3f1ec;--sub:#a7a39a}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#0b0d12;color:var(--txt);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%;overflow:hidden;overflow-wrap:anywhere}
+  body::before{content:"";position:fixed;left:0;right:0;top:-25%;height:75%;background:radial-gradient(closest-side,rgba(217,180,106,.18),transparent);pointer-events:none}
+  /* 最初の画面 */
+  #intro{position:relative;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 28px) 26px calc(env(safe-area-inset-bottom) + 28px);text-align:center}
+  #stage{perspective:900px;margin-bottom:26px;min-height:120px;display:grid;place-items:center}
+  #introThumb{display:none;max-width:min(72vw,320px);max-height:42vh;border-radius:6px;box-shadow:0 30px 60px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.06);animation:float 6s ease-in-out infinite;transform-origin:50% 60%}
+  @keyframes float{0%,100%{transform:rotateX(8deg) rotateY(-8deg) translateY(0)}50%{transform:rotateX(4deg) rotateY(6deg) translateY(-8px)}}
+  #ph{width:120px;height:120px;border-radius:24px;background:linear-gradient(135deg,#1a1e28,#11141b);display:grid;place-items:center;box-shadow:0 0 0 1px rgba(255,255,255,.06)}
+  #ph svg{opacity:.5}
+  h1{font:600 24px/1.35 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.06em;margin:0 0 8px}
+  #msg{color:var(--sub);font-size:14.5px;line-height:1.8;margin:0 0 22px;min-height:1.8em}
+  .steps{display:flex;gap:8px;justify-content:center;margin:0 0 24px;flex-wrap:wrap}
+  .steps span{font-size:12.5px;color:#d8d4cb;border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:6px 12px;background:rgba(255,255,255,.03)}
+  .steps b{color:var(--gold);margin-right:4px}
+  #go{display:inline-flex;align-items:center;gap:10px;border:0;border-radius:999px;padding:16px 30px;font:700 17px inherit;background:var(--txt);color:#111;box-shadow:0 10px 30px rgba(0,0,0,.4);transition:transform .15s,opacity .2s}
+  #go:active{transform:scale(.97)}
+  #go:disabled{opacity:.35}
+  #load{width:200px;height:3px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;margin:18px auto 0}
+  #load i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+  .small{font-size:12px;color:#7d7a73;margin-top:16px;display:flex;align-items:center;gap:6px;justify-content:center}
+  #inapp{display:none;background:rgba(217,180,106,.1);border:1px solid rgba(217,180,106,.45);color:#f0dfb8;padding:12px 14px;border-radius:12px;font-size:13.5px;line-height:1.7;margin:0 0 22px;text-align:left;max-width:360px}
+  /* カメラの画面 */
   #ar{position:fixed;inset:0;display:none}
-  .float{position:fixed;z-index:10;display:none}
-  #hint{left:0;right:0;bottom:24px;text-align:center}
-  #hint span{background:rgba(0,0,0,.6);padding:8px 14px;border-radius:20px;font-size:14px}
-  #sound{top:16px;right:16px;padding:8px 14px;font-size:14px}
-  #recall{top:64px;right:16px;padding:8px 14px;font-size:14px}
-  #guide{top:16px;left:16px;background:rgba(0,0,0,.6);padding:8px;border-radius:12px;text-align:center;font-size:12px}
-  #guide img{display:block;width:96px;border-radius:6px;margin:0 auto 4px}
-  #tips{left:16px;right:16px;bottom:72px;background:rgba(0,0,0,.7);padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.7}
-  #inapp{display:none;background:#3a2f12;border:1px solid #c9a24a;color:#f3e3b6;padding:12px;border-radius:10px;font-size:14px;line-height:1.7;margin:0 0 20px;text-align:left}
-  #introThumb{display:none;width:140px;border-radius:8px;margin:0 auto 16px}
+  .ui{position:fixed;z-index:10;display:none}
+  .glass{background:rgba(20,22,28,.55);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:1px solid rgba(255,255,255,.12);color:#fff}
+  #tools{top:calc(env(safe-area-inset-top) + 14px);right:14px;flex-direction:column;gap:10px}
+  #tools button{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;padding:0}
+  #tools button.hide{display:none}
+  #frame{inset:0;pointer-events:none;align-items:center;justify-content:center;flex-direction:column}
+  #frameBox{position:relative;width:min(78vw,60vh);border-radius:10px}
+  #frameBox img{display:block;width:100%;opacity:.22;border-radius:8px;filter:saturate(.6)}
+  #frameBox::after{content:"";position:absolute;inset:-10px;border-radius:14px;
+    background:linear-gradient(#fff,#fff) top left/28px 3px,linear-gradient(#fff,#fff) top left/3px 28px,linear-gradient(#fff,#fff) top right/28px 3px,linear-gradient(#fff,#fff) top right/3px 28px,
+      linear-gradient(#fff,#fff) bottom left/28px 3px,linear-gradient(#fff,#fff) bottom left/3px 28px,linear-gradient(#fff,#fff) bottom right/28px 3px,linear-gradient(#fff,#fff) bottom right/3px 28px;
+    background-repeat:no-repeat;animation:pulse 1.8s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.95;transform:scale(1)}50%{opacity:.55;transform:scale(1.015)}}
+  #frameTxt{margin-top:22px;font-size:14px;padding:9px 16px;border-radius:999px}
+  #toast{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 26px);font-size:13.5px;padding:10px 16px;border-radius:999px;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;transition:opacity .3s}
+  #tips{left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 76px);padding:14px 16px;border-radius:16px;font-size:13.5px;line-height:1.75}
+  #tips b{display:block;margin-bottom:4px;font-size:14px}
 </style>
 </head>
 <body>
 <div id="intro">
   <div id="inapp">LINE やインスタの中で開いています。うまく動かないときは、右上の「…」から <b>Safari（または Chrome）で開く</b> を選んでください。</div>
-  <img id="introThumb" alt="">
+  <div id="stage"><img id="introThumb" alt=""><div id="ph"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.4"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg></div></div>
+  <h1 id="ttl">動くカード</h1>
   <p id="msg">読みこんでいます…</p>
-  <button id="go" disabled>カメラを開く</button>
+  <div class="steps" id="steps" style="display:none"><span><b>1</b>カメラを起動</span><span><b>2</b>カード全体を写す</span></div>
+  <button id="go" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>カメラを起動</button>
+  <div id="load"><i id="loadBar"></i></div>
+  <div class="small"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>音が出ます</div>
 </div>
 <div id="ar"></div>
-<button id="sound" class="float">🔈 音を出す</button>
-<button id="recall" class="float">🎯 前に呼ぶ</button>
-<div id="guide" class="float"><img id="guideImg" alt="">この写真を写す</div>
-<div id="tips" class="float">見つからないときは<br>・写真を画面いっぱいに写す（QR コードではなく、写真のほう）<br>・明るい所で、光の反射をさける<br>・スマホを少し離して、まっすぐ向ける</div>
-<div id="hint" class="float"><span id="hintText">写真を探しています…</span></div>
+<div id="tools" class="ui">
+  <button id="sound" class="glass" aria-label="音"></button>
+  <button id="recall" class="glass hide" aria-label="動画を前に呼ぶ"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
+</div>
+<div id="frame" class="ui"><div id="frameBox"><img id="guideImg" alt=""></div><div id="frameTxt" class="glass">カード全体を、枠に合わせてください</div></div>
+<div id="tips" class="ui glass"><b>見つからないときは</b>・カード全体が画面に入るように、少し離す<br>・明るい所で、光の反射をさける<br>・カードをまっすぐ写す（ななめにしない）</div>
+<div id="toast" class="ui glass"></div>
 
 <script type="importmap">
 {"imports":{
@@ -49,30 +82,50 @@
 <script type="module">
 import { startAR, askMotion } from './ar.js';
 const $ = id => document.getElementById(id);
+const show = (id, d = 'block') => { const e = $(id); if (e) e.style.display = d; };
+const hide = id => { const e = $(id); if (e) e.style.display = 'none'; };
 window.__ar = { phase: 'loading', found: 0, lost: 0, playing: false, error: null };
-const fail = t => { window.__ar.phase = 'error'; window.__ar.error = t; $('msg').textContent = t; $('go').style.display = 'none'; };
+const fail = t => { window.__ar.phase = 'error'; window.__ar.error = t; $('msg').textContent = t; hide('go'); hide('load'); };
 
 // カギはアドレスの「#」より後ろにある（# より後ろは GitHub のサーバーに送られない）
+//  新しいカード：…?c=番号#カギ ／ 古いカード：…?c=番号#k=カギ
 const q = new URLSearchParams(location.search);
 const c = q.get('c') || '';
-let k = new URLSearchParams(location.hash.slice(1)).get('k');
+const h = location.hash.slice(1);
+let k = new URLSearchParams(h).get('k') || (/^[A-Za-z0-9_-]{16,43}$/.test(h) ? h : null);
 if (k) { sessionStorage.setItem('k_' + c, k); history.replaceState(null, '', location.pathname + location.search); }
 else k = sessionStorage.getItem('k_' + c);
 
-// LINE・インスタ・Facebook の中の画面だと、カメラがうまく動かないことがある
-if (/ Line\/|Instagram|FBAN|FBAV/i.test(navigator.userAgent)) $('inapp').style.display = 'block';
+if (/ Line\/|Instagram|FBAN|FBAV/i.test(navigator.userAgent)) show('inapp');
 const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), ch => ch.charCodeAt(0));
+
+// 読みこみの進みぐあいを見ながらダウンロードする
+async function download(url) {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) return null;
+  const total = +res.headers.get('content-length') || 0;
+  if (!res.body || !total) return new Uint8Array(await res.arrayBuffer());
+  const out = new Uint8Array(total); let got = 0;
+  const rd = res.body.getReader();
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    if (got + value.length > out.length) return new Uint8Array(await new Blob([out.subarray(0, got), value]).arrayBuffer()); // 長さがちがったとき
+    out.set(value, got); got += value.length;
+    $('loadBar').style.width = Math.round(got / total * 100) + '%';
+    $('msg').textContent = `動画を読みこんでいます… ${Math.round(got / total * 100)}%`;
+  }
+  return out.subarray(0, got);
+}
 
 let parts = null;
 (async () => {
-  if (!/^[A-Za-z0-9_-]{8,40}$/.test(c) || !k) return fail('このページは、カードのQRコードから開いてください。');
+  if (!/^[A-Za-z0-9_-]{8,40}$/.test(c) || !k) return fail('このページは、カードの QR コードから開いてください。');
   try {
-    const res = await fetch('c/' + c + '.bin', { cache: 'no-store' });
-    if (!res.ok) return fail('このカードの動画は見つかりませんでした。');
-    const buf = new Uint8Array(await res.arrayBuffer());
+    const buf = await download('c/' + c + '.bin');
+    if (!buf) return fail('このカードの動画は見つかりませんでした。作ったばかりなら、1〜2分たってから開きなおしてください。');
     const key = await crypto.subtle.importKey('raw', b64u(k), 'AES-GCM', false, ['decrypt']);
     const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12)));
-    // 中身：'ARV1'(4) ＋ 説明の長さ(4) ＋ 説明(JSON) ＋ 目じるし ＋ 動画
+    // 中身：'ARV1'(4) ＋ 説明の長さ(4) ＋ 説明(JSON) ＋ 目じるし ＋ 動画 ＋ 見本
     if (new TextDecoder().decode(plain.slice(0, 4)) !== 'ARV1') throw new Error('形がちがいます');
     const mlen = new DataView(plain.buffer).getUint32(4, true);
     const meta = JSON.parse(new TextDecoder().decode(plain.slice(8, 8 + mlen)));
@@ -81,18 +134,25 @@ let parts = null;
     const vid = plain.slice(p, p + meta.videoLen); p += meta.videoLen;
     if (meta.thumbLen) {
       const t = URL.createObjectURL(new Blob([plain.slice(p, p + meta.thumbLen)], { type: 'image/jpeg' }));
-      $('introThumb').src = t; $('introThumb').style.display = 'block'; $('guideImg').src = t;
-    } else { $('guide').remove(); }
+      $('introThumb').src = t; show('introThumb'); hide('ph'); $('guideImg').src = t;
+    }
+    if (meta.title) { $('ttl').textContent = meta.title; document.title = meta.title; }
     parts = { meta, mindUrl: URL.createObjectURL(new Blob([mind])), vidUrl: URL.createObjectURL(new Blob([vid], { type: meta.videoType || 'video/mp4' })) };
     window.__ar.phase = 'ready';
-    $('msg').textContent = meta.thumbLen ? 'ボタンを押して、この写真をカメラに写してください。' : 'ボタンを押して、カードの写真をカメラに写してください。';
+    hide('load'); show('steps', 'flex');
+    $('msg').textContent = 'カードにスマホをかざすと、写真が動きだします。';
     $('go').disabled = false;
     if (q.get('auto') === '1') $('go').click();
   } catch (e) {
     console.error(e);
-    fail('このカードの動画を開けませんでした。QRコードをもう一度読みこんでください。');
+    fail('このカードの動画を開けませんでした。QR コードをもう一度読みこんでください。');
   }
 })();
+
+const ICON_ON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M4 9v6h4l5 4V5L8 9z" fill="rgba(255,255,255,.15)"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>';
+const ICON_OFF = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M4 9v6h4l5 4V5L8 9z" fill="rgba(255,255,255,.15)"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+let toastTimer;
+const toast = (t, ms) => { $('toast').textContent = t; show('toast'); $('toast').style.opacity = 1; clearTimeout(toastTimer); if (ms) toastTimer = setTimeout(() => { $('toast').style.opacity = 0; }, ms); };
 
 $('go').onclick = async () => {
   const motion = askMotion();   // iPhone はボタンを押したその場で聞く必要があるので、いちばん先に
@@ -106,31 +166,34 @@ $('go').onclick = async () => {
   window.__ar.muted = video.muted;
   video.addEventListener('playing', () => { window.__ar.playing = true; });
   video.addEventListener('pause', () => { window.__ar.playing = false; });
-  $('intro').style.display = 'none'; $('ar').style.display = 'block';
-  $('hint').style.display = 'block'; $('sound').style.display = 'block';
-  if ($('guide')) $('guide').style.display = 'block';
-  let tipTimer = setTimeout(() => { if (!window.__ar.found) $('tips').style.display = 'block'; }, 10000);
-  const soundLabel = () => { $('sound').textContent = video.muted ? '🔈 音を出す' : '🔇 音を消す'; window.__ar.muted = video.muted; };
+  hide('intro'); show('ar'); show('tools', 'flex');
+  if (parts.meta.thumbLen) show('frame', 'flex'); else toast('カードを写してください');
+  let tipTimer = setTimeout(() => { if (!window.__ar.found) show('tips'); }, 10000);
+  const soundLabel = () => { $('sound').innerHTML = video.muted ? ICON_OFF : ICON_ON; window.__ar.muted = video.muted; };
   video.addEventListener('volumechange', soundLabel); soundLabel();
-  $('sound').onclick = () => { video.muted = !video.muted; if (!video.paused) video.play().catch(() => {}); };
+  $('sound').onclick = () => { video.muted = !video.muted; if (!video.paused) video.play().catch(() => {}); toast(video.muted ? '音を消しました' : '音を出しています', 1500); };
   try {
     window.__ar.motion = await motion;
+    const m = parts.meta;
     const ar = await startAR({
-      container: $('ar'), targetUrl: parts.mindUrl, video, imgRatio: parts.meta.ratio || 1, offsetY: parts.meta.offsetY || 0,
-      onFound: () => { window.__ar.found++; clearTimeout(tipTimer); $('tips').style.display = 'none'; if ($('guide')) $('guide').style.display = 'none'; $('hintText').textContent = '再生中（写真から外しても、動画はその場に残ります）'; },
+      container: $('ar'), targetUrl: parts.mindUrl, video, imgRatio: m.ratio || 1, offsetY: m.offsetY || 0, box: m.box || null,
+      onFound: () => {
+        window.__ar.found++; clearTimeout(tipTimer); hide('tips'); hide('frame'); $('recall').classList.add('hide');
+        toast(window.__ar.found === 1 ? '再生中　カードから外しても、動画はその場に残ります' : '再生中', 3500);
+      },
       onLost: (gyro) => {
         window.__ar.lost++;
-        $('recall').style.display = 'block';
-        $('hintText').textContent = gyro ? '動画はその場に浮かんでいます（スマホを動かして見てみてください）' : '動画はそのまま流れています（写真を写すと、写真にもどります）';
+        $('recall').classList.remove('hide');
+        toast(gyro ? '動画はその場に浮かんでいます　◎ で正面に呼べます' : '動画はそのまま流れています', 4000);
       },
     });
-    $('recall').onclick = () => ar.recall();
+    $('recall').onclick = () => { ar.recall(); toast('正面に呼びました', 1500); };
     window.__ar.phase = 'running';
   } catch (e) {
     console.error(e);
     clearTimeout(tipTimer);
-    $('intro').style.display = 'block'; $('ar').style.display = 'none';
-    for (const id of ['hint', 'sound', 'guide', 'tips', 'recall']) if ($(id)) $(id).style.display = 'none';
+    show('intro', 'flex'); hide('ar');
+    for (const id of ['tools', 'frame', 'tips', 'toast']) hide(id);
     $('go').disabled = false;
     $('msg').textContent = 'カメラを開けませんでした。カメラの使用を「許可」にして、もう一度押してください。';
     window.__ar.phase = 'error'; window.__ar.error = String(e && e.message || e);

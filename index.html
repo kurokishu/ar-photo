@@ -2,29 +2,38 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>AR</title>
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b0d12">
+<title>動くカード</title>
+<script>
+// アドレスにカードの番号がついていたら、見る画面（v.html）へそのまま移る（カギの「#」より後ろもいっしょに）
+if (/[?&]c=/.test(location.search)) location.replace('v.html' + location.search + location.hash);
+</script>
 <style>
-  html,body{margin:0;height:100%;background:#0d1b2a;color:#fff;font-family:-apple-system,"Hiragino Sans",sans-serif}
-  main{max-width:440px;margin:0 auto;padding:72px 24px;text-align:center;line-height:1.8}
-  p{color:#b8c4d6}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:#0b0d12;color:#f3f1ec;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+  body::before{content:"";position:fixed;left:0;right:0;top:-25%;height:75%;background:radial-gradient(closest-side,rgba(217,180,106,.16),transparent);pointer-events:none}
+  main{position:relative;max-width:440px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 64px) 26px 48px;text-align:center}
+  h1{font:600 26px/1.4 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.08em;margin:0 0 10px}
+  p{color:#a7a39a;font-size:14.5px;line-height:1.9;margin:0 0 28px}
+  ol{list-style:none;padding:0;margin:0 0 32px;text-align:left;display:grid;gap:10px}
+  li{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px 16px;font-size:14.5px;color:#e5e1d8}
+  li b{flex:none;width:26px;height:26px;border-radius:50%;background:#d9b46a;color:#111;display:grid;place-items:center;font-size:13px}
+  a.make{display:inline-flex;align-items:center;gap:8px;padding:14px 24px;border-radius:999px;border:1px solid rgba(255,255,255,.2);color:#f3f1ec;text-decoration:none;font-weight:600;font-size:15px}
 </style>
 </head>
 <body>
-<script>
-// アドレスにカードの番号やカギがついていたら、見る画面（v.html）へそのまま移る
-if (/[?&]c=/.test(location.search) || /k=/.test(location.hash)) location.replace('v.html' + location.search + location.hash);
-</script>
 <main>
-  <h1 style="font-size:20px">カードの QR コードから開いてください</h1>
-  <p>ここは入口のページです。動画は、カードごとの QR コードから開きます。</p>
-  <ol style="text-align:left;color:#b8c4d6;padding-left:1.4em">
-    <li>iPhone の「カメラ」でカードの QR コードを写す</li>
-    <li>画面に出る黄色いリンクを押す</li>
-    <li>「カメラを開く」を押して、カードの写真を写す</li>
+  <h1>動くカード</h1>
+  <p>カードの QR コードを読んで、<br>カードにスマホをかざすと、写真が動きだします。</p>
+  <ol>
+    <li><b>1</b>iPhone の「カメラ」で、カードの QR コードを写す</li>
+    <li><b>2</b>出てきたリンクを押して「カメラを起動」</li>
+    <li><b>3</b>カード全体を写すと、動画が流れます</li>
   </ol>
-  <p style="font-size:13px">カードを作るのは、このページではなく Mac の「カード工房」です。</p>
+  <a class="make" href="create.html">＋ カードをつくる</a>
 </main>
 </body>
 </html>
