@@ -33,9 +33,15 @@
   .pick .ph svg{display:block;margin:0 auto 6px;opacity:.7}
   .meta{font-size:12px;color:var(--sub);margin-top:8px;min-height:1em}
   label.f{display:block;font-size:13px;color:var(--sub);margin:10px 0 6px}
-  input[type=text],input[type=password]{width:100%;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+  input[type=text],input[type=password],input[type=url]{width:100%;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
   .row{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px}
   .row input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink)}
+  .looks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+  .looks label{display:block;border:1.5px solid rgba(0,0,0,.12);border-radius:14px;padding:12px;font-size:14px;line-height:1.5;background:#fff}
+  .looks input{display:none}
+  .looks input:checked+label{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
+  .looks b{display:block;font-size:15px;margin-bottom:2px}
+  .looks small{color:var(--sub);font-size:12px}
   .primary{display:block;width:100%;border:0;border-radius:14px;padding:17px;font:700 17px inherit;background:var(--ink);color:#fff;margin-top:6px}
   .primary:disabled{background:#c9c4b8}
   .ghost{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;font:600 14px inherit;color:var(--ink)}
@@ -110,6 +116,16 @@
         <label class="f" for="name">管理用の名前（カードには出ません）</label>
         <input type="text" id="name" maxlength="40" placeholder="例：コーヒー">
       </div>
+      <div class="box">
+        <p class="step"><span class="num">4</span>見せ方と、YouTube の続き（なくてもよい）</p>
+        <div class="looks">
+          <input type="radio" name="look" id="lookFloat" value="float" checked><label for="lookFloat"><b>ふわっと重なる</b><small>写真の上に動画が浮かぶ。カードから外しても残る</small></label>
+          <input type="radio" name="look" id="lookWindow" value="window"><label for="lookWindow"><b>のぞき窓</b><small>写真の奥に箱があるように見える。スマホを動かすと奥行きが出る</small></label>
+        </div>
+        <label class="f" for="yt">YouTube の URL（見終わったあとに「YouTube で見る」ボタンが出ます）</label>
+        <input type="url" id="yt" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://youtube.com/shorts/…">
+        <div class="meta" id="ytMsg"></div>
+      </div>
       <div class="err" id="err"></div>
       <button class="primary" id="make" disabled>カードをつくる</button>
       <p class="note">動画にはカギがかかります。見られるのは、このカードの QR を読んだ人だけです。作るのに 1〜3 分かかります。そのあいだ画面を閉じないでください。</p>
@@ -172,6 +188,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script type="module">
+// YouTube の URL から動画の番号（11文字）を取り出す（watch?v= / youtu.be / shorts のどれでもよい）
+function parseYT(t) {
+  t = (t || '').trim(); if (!t) return null;
+  const m = t.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([A-Za-z0-9_-]{11})/) || t.match(/^([A-Za-z0-9_-]{11})$/);
+  return m ? { id: m[1], short: /shorts\//.test(t), btn: 'YouTube で見る', label: '' } : null;
+}
 import { drawCard, thumbOf } from './card.js';
 const $ = id => document.getElementById(id);
 const REPO = 'kurokishu/ar-photo', BASE = 'https://kurokishu.github.io/ar-photo/';
@@ -341,7 +363,12 @@ $('make').onclick = async () => {
     // 4) まとめてカギをかける：'ARV1' ＋ 説明の長さ ＋ 説明 ＋ 目じるし ＋ 動画 ＋ 見本
     setStep('lock', 'run');
     const th = new Uint8Array(await thumb.arrayBuffer());
-    const meta = new TextEncoder().encode(JSON.stringify({ v: 3, mindLen: mind.length, videoLen: vid.bytes.length, thumbLen: th.length, videoType: vid.type, cardRatio: card.cardRatio, box: card.box, fit: 'cover', title }));
+    // v4（12/12〜）：見せ方（look）・YouTube の続き（yt）・カードの横はば（cardMm）
+    const metaObj = { v: 4, mindLen: mind.length, videoLen: vid.bytes.length, thumbLen: th.length, videoType: vid.type, cardRatio: card.cardRatio, box: card.box, fit: 'cover', title,
+      look: (document.querySelector('input[name=look]:checked') || {}).value || 'float', cardMm: card.cardMm };
+    const yt = parseYT($('yt').value);
+    if (yt) metaObj.yt = yt;
+    const meta = new TextEncoder().encode(JSON.stringify(metaObj));
     const head = new Uint8Array(8); head.set(new TextEncoder().encode('ARV1')); new DataView(head.buffer).setUint32(4, meta.length, true);
     const plain = new Blob([head, meta, mind, vid.bytes, th]);
     const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -452,6 +479,10 @@ $('saveTok').onclick = async () => {
 };
 $('clearTok').onclick = () => { localStorage.removeItem('gh_token_ar'); $('token').value = ''; $('tokMsg').textContent = 'このスマホから消しました。'; refreshNeed(); };
 window.__mk.ready = true;
+document.getElementById('yt').addEventListener('input', e => {
+  const v = e.target.value.trim(), y = parseYT(v);
+  document.getElementById('ytMsg').textContent = !v ? '' : y ? (y.short ? 'ショート動画をつなぎます' : '動画をつなぎます') : 'YouTube の URL を貼ってください';
+});
 </script>
 </body>
 </html>

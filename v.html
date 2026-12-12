@@ -50,6 +50,18 @@
   #toast{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 26px);font-size:13.5px;padding:10px 16px;border-radius:999px;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;transition:opacity .3s}
   #tips{left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 76px);padding:14px 16px;border-radius:16px;font-size:13.5px;line-height:1.75}
   #tips b{display:block;margin-bottom:4px;font-size:14px}
+  #tools button.txt{width:auto;min-width:48px;border-radius:999px;padding:0 14px;font:700 13px inherit;letter-spacing:.04em}
+  #tools button.on{background:rgba(217,180,106,.85);color:#111;border-color:rgba(255,255,255,.4)}
+  /* YouTube の続き */
+  #ytBtn{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 78px);display:none;align-items:center;gap:10px;border:0;border-radius:999px;padding:13px 20px 13px 14px;font:700 15px inherit;background:#fff;color:#111;box-shadow:0 10px 30px rgba(0,0,0,.35);white-space:nowrap}
+  #ytBtn i{display:grid;place-items:center;width:30px;height:21px;border-radius:6px;background:#f00}
+  #ytSheet{inset:0;background:rgba(0,0,0,.55);align-items:flex-end;justify-content:center;z-index:20}
+  #ytSheet .in{width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);background:#14161c;border:1px solid rgba(255,255,255,.08)}
+  #ytSheet .bar{display:flex;justify-content:space-between;align-items:center;margin:0 4px 12px;font-size:14px;color:var(--sub)}
+  #ytSheet .bar button{background:rgba(255,255,255,.1);color:#fff;border:0;border-radius:999px;padding:8px 14px;font:600 13px inherit}
+  #ytFrame{position:relative;width:100%;border-radius:14px;overflow:hidden;background:#000}
+  #ytFrame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  #ytOpen{display:block;text-align:center;margin-top:14px;color:#fff;font-size:14px;text-decoration:none;padding:12px;border-radius:12px;background:rgba(255,255,255,.06)}
 </style>
 </head>
 <body>
@@ -66,11 +78,18 @@
 <div id="ar"></div>
 <div id="tools" class="ui">
   <button id="sound" class="glass" aria-label="音"></button>
+  <button id="real" class="glass txt hide" aria-label="実物大">実物大</button>
   <button id="recall" class="glass hide" aria-label="動画を前に呼ぶ"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
 </div>
 <div id="frame" class="ui"><div id="frameBox"><img id="guideImg" alt=""></div><div id="frameTxt" class="glass">カード全体を、枠に合わせてください</div></div>
 <div id="tips" class="ui glass"><b>見つからないときは</b>・カード全体が画面に入るように、少し離す<br>・明るい所で、光の反射をさける<br>・カードをまっすぐ写す（ななめにしない）</div>
 <div id="toast" class="ui glass"></div>
+<button id="ytBtn" class="ui"><i><svg width="12" height="12" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z" fill="#fff"/></svg></i><span id="ytLabel">YouTube で見る</span></button>
+<div id="ytSheet" class="ui"><div class="in">
+  <div class="bar"><span id="ytTitle">YouTube</span><button id="ytClose">閉じる</button></div>
+  <div id="ytFrame"></div>
+  <a id="ytOpen" target="_blank" rel="noopener">YouTube アプリで開く</a>
+</div></div>
 
 <script type="importmap">
 {"imports":{
@@ -131,16 +150,24 @@ let parts = null;
     const meta = JSON.parse(new TextDecoder().decode(plain.slice(8, 8 + mlen)));
     let p = 8 + mlen;
     const mind = plain.slice(p, p + meta.mindLen); p += meta.mindLen;
-    const vid = plain.slice(p, p + meta.videoLen); p += meta.videoLen;
+    const vid = plain.slice(p, p + (meta.videoLen || 0)); p += meta.videoLen || 0;
     if (meta.thumbLen) {
       const t = URL.createObjectURL(new Blob([plain.slice(p, p + meta.thumbLen)], { type: 'image/jpeg' }));
       $('introThumb').src = t; show('introThumb'); hide('ph'); $('guideImg').src = t;
+      p += meta.thumbLen;
     }
+    // 12/12〜 立体（3Dデータ .glb）
+    let modelUrl = null;
+    if (meta.modelLen) { modelUrl = URL.createObjectURL(new Blob([plain.slice(p, p + meta.modelLen)], { type: 'model/gltf-binary' })); p += meta.modelLen; }
     if (meta.title) { $('ttl').textContent = meta.title; document.title = meta.title; }
-    parts = { meta, mindUrl: URL.createObjectURL(new Blob([mind])), vidUrl: URL.createObjectURL(new Blob([vid], { type: meta.videoType || 'video/mp4' })) };
+    if (meta.yt && meta.yt.btn) $('ytLabel').textContent = meta.yt.btn;
+    // 見せ方は、ためしに「?look=window」などで変えられる（カードの中身は変わらない）
+    const lk = q.get('look'); if (/^(float|window|pop|model)$/.test(lk || '')) meta.look = lk;
+    parts = { meta, modelUrl, mindUrl: URL.createObjectURL(new Blob([mind])), vidUrl: vid.length ? URL.createObjectURL(new Blob([vid], { type: meta.videoType || 'video/mp4' })) : null };
     window.__ar.phase = 'ready';
     hide('load'); show('steps', 'flex');
-    $('msg').textContent = 'カードにスマホをかざすと、写真が動きだします。';
+    $('msg').textContent = meta.look === 'model' || meta.look === 'pop' ? 'カードにスマホをかざすと、カードの上に浮かびあがります。' : 'カードにスマホをかざすと、写真が動きだします。';
+    if (!parts.vidUrl) document.querySelector('.small').style.display = 'none';
     $('go').disabled = false;
     if (q.get('auto') === '1') $('go').click();
   } catch (e) {
@@ -157,37 +184,63 @@ const toast = (t, ms) => { $('toast').textContent = t; show('toast'); $('toast')
 $('go').onclick = async () => {
   const motion = askMotion();   // iPhone はボタンを押したその場で聞く必要があるので、いちばん先に
   $('go').disabled = true;
-  const video = document.createElement('video');
-  video.src = parts.vidUrl; video.loop = true; video.playsInline = true; video.setAttribute('playsinline', '');
-  // 音つきで流す：ボタンを押したこの時に一度だけ音つきで動かしておくと、iPhone でもあとで音が出る
-  video.muted = false;
-  try { await video.play(); video.pause(); video.currentTime = 0; }
-  catch (e) { video.muted = true; try { await video.play(); video.pause(); video.currentTime = 0; } catch (e2) {} }
-  window.__ar.muted = video.muted;
-  video.addEventListener('playing', () => { window.__ar.playing = true; });
-  video.addEventListener('pause', () => { window.__ar.playing = false; });
+  let video = null;
+  if (parts.vidUrl) {
+    video = document.createElement('video');
+    video.src = parts.vidUrl; video.loop = true; video.playsInline = true; video.setAttribute('playsinline', '');
+    // 音つきで流す：ボタンを押したこの時に一度だけ音つきで動かしておくと、iPhone でもあとで音が出る
+    video.muted = false;
+    try { await video.play(); video.pause(); video.currentTime = 0; }
+    catch (e) { video.muted = true; try { await video.play(); video.pause(); video.currentTime = 0; } catch (e2) {} }
+    window.__ar.muted = video.muted; window.__arVideo = video;
+    video.addEventListener('playing', () => { window.__ar.playing = true; });
+    video.addEventListener('pause', () => { window.__ar.playing = false; });
+  }
   hide('intro'); show('ar'); show('tools', 'flex');
   if (parts.meta.thumbLen) show('frame', 'flex'); else toast('カードを写してください');
   let tipTimer = setTimeout(() => { if (!window.__ar.found) show('tips'); }, 10000);
-  const soundLabel = () => { $('sound').innerHTML = video.muted ? ICON_OFF : ICON_ON; window.__ar.muted = video.muted; };
-  video.addEventListener('volumechange', soundLabel); soundLabel();
-  $('sound').onclick = () => { video.muted = !video.muted; if (!video.paused) video.play().catch(() => {}); toast(video.muted ? '音を消しました' : '音を出しています', 1500); };
+  if (video) {
+    const soundLabel = () => { $('sound').innerHTML = video.muted ? ICON_OFF : ICON_ON; window.__ar.muted = video.muted; };
+    video.addEventListener('volumechange', soundLabel); soundLabel();
+    $('sound').onclick = () => { video.muted = !video.muted; if (!video.paused) video.play().catch(() => {}); toast(video.muted ? '音を消しました' : '音を出しています', 1500); };
+  } else $('sound').classList.add('hide');
+  const m = parts.meta;
+  const look = m.look || 'float';
+  const words = {
+    float: ['再生中　カードから外しても、動画はその場に残ります', '動画はその場に浮かんでいます　◎ で正面に呼べます'],
+    window: ['スマホを少し左右に動かすと、奥行きが見えます', 'カードにもう一度かざすと、窓にもどります'],
+    pop: ['スマホを動かして、まわりから見てみてください', 'カードにもう一度かざすと、カードの上にもどります'],
+    model: ['スマホを動かして、まわりから見てみてください', 'カードにもう一度かざすと、カードの上にもどります'],
+  }[look] || [];
   try {
     window.__ar.motion = await motion;
-    const m = parts.meta;
     const ar = await startAR({
       container: $('ar'), targetUrl: parts.mindUrl, video, imgRatio: m.ratio || 1, offsetY: m.offsetY || 0, box: m.box || null,
+      look, alpha: m.alpha || null, modelUrl: parts.modelUrl, modelMm: m.modelMm || 20, cardMm: m.cardMm || 89, popW: m.popW || null,
       onFound: () => {
         window.__ar.found++; clearTimeout(tipTimer); hide('tips'); hide('frame'); $('recall').classList.add('hide');
-        toast(window.__ar.found === 1 ? '再生中　カードから外しても、動画はその場に残ります' : '再生中', 3500);
+        toast(window.__ar.found === 1 ? words[0] : (video ? '再生中' : '見つけました'), 3500);
+        if (m.yt && m.yt.id) setTimeout(() => show('ytBtn', 'flex'), window.__ar.found === 1 ? (m.yt.delay ?? 4) * 1000 : 0);
       },
       onLost: (gyro) => {
         window.__ar.lost++;
         $('recall').classList.remove('hide');
-        toast(gyro ? '動画はその場に浮かんでいます　◎ で正面に呼べます' : '動画はそのまま流れています', 4000);
+        toast(look === 'float' ? (gyro ? words[1] : '動画はそのまま流れています') : words[1], 4000);
       },
     });
     $('recall').onclick = () => { ar.recall(); toast('正面に呼びました', 1500); };
+    // 立体：「実物大」と「大きく見る」を切りかえる
+    if (ar.setRealSize) {
+      let real = false;
+      $('real').classList.remove('hide');
+      $('real').onclick = () => {
+        real = !real; ar.setRealSize(real);
+        $('real').classList.toggle('on', real);
+        $('real').textContent = real ? '大きく' : '実物大';
+        toast(real ? `実物大で表示しています（約${m.modelMm || 20}mm）` : '大きく表示しています', 2200);
+      };
+    }
+    window.__arApi = ar;
     window.__ar.phase = 'running';
   } catch (e) {
     console.error(e);
@@ -198,6 +251,34 @@ $('go').onclick = async () => {
     $('msg').textContent = 'カメラを開けませんでした。カメラの使用を「許可」にして、もう一度押してください。';
     window.__ar.phase = 'error'; window.__ar.error = String(e && e.message || e);
   }
+};
+
+// ── YouTube の続き ──
+//  カードの中身（カギの中）に yt:{id, label} があるときだけ出す。
+//  自分で再生ボタンを押してもらう（勝手に流した再生は、YouTube の再生回数に数えられないため）
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+$('ytBtn').onclick = () => {
+  const y = parts && parts.meta.yt; if (!y || !YT_ID.test(y.id)) return;
+  if (window.__arVideo && !window.__arVideo.paused) { window.__arVideo.pause(); window.__ytPaused = true; }
+  const vertical = !!y.short;
+  $('ytFrame').style.paddingTop = vertical ? '0' : '56.25%';
+  $('ytFrame').style.height = vertical ? 'min(70vh, 640px)' : '';
+  $('ytFrame').innerHTML = '';
+  const f = document.createElement('iframe');
+  f.src = 'https://www.youtube.com/embed/' + y.id + '?playsinline=1&rel=0';
+  f.title = 'YouTube';
+  f.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
+  f.setAttribute('allowfullscreen', '');
+  f.referrerPolicy = 'strict-origin-when-cross-origin';   // このページは「どこから来たか」を送らない設定なので、YouTube にだけ送る（無いと動かない）
+  $('ytFrame').appendChild(f);
+  $('ytTitle').textContent = y.label || 'YouTube';
+  $('ytOpen').href = (vertical ? 'https://www.youtube.com/shorts/' : 'https://www.youtube.com/watch?v=') + y.id;
+  show('ytSheet', 'flex');
+  window.__ar.yt = (window.__ar.yt || 0) + 1;
+};
+$('ytClose').onclick = () => {
+  hide('ytSheet'); $('ytFrame').innerHTML = '';
+  if (window.__ytPaused && window.__arVideo) { window.__arVideo.play().catch(() => {}); window.__ytPaused = false; }
 };
 </script>
 </body>

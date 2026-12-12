@@ -94,7 +94,8 @@ export async function drawCard({ photo, url, title = '', date = '' }) {
 
   // 動画を重ねる場所：カードの横はば＝1 として、写真の部分のまん中と大きさ（上が＋）
   const box = { cx: 0, cy: 0, w: bw / W, h: bh / W };
-  return { canvas: cv, W, H, cardRatio: H / W, box };
+  // cardMm＝カードの横はば（mm）。指輪などを「実物大」で出すときに使う（300dpi で印刷する前提）
+  return { canvas: cv, W, H, cardRatio: H / W, box, cardMm: +(W / 300 * 25.4).toFixed(1) };
 }
 
 // 小さな見本（見る画面の最初と、カメラの枠の中に出す）
